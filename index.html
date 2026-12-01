@@ -476,8 +476,7 @@ function formPulangTertunda() {
 }
 function pesanIstirahat(i) {
   bukaLembar(`<h2>Belum bisa absen masuk</h2>
-    <p style="margin:0 0 10px">Anda absen pulang pukul <b>${esc(i.pulang)}</b> setelah lembur. Absen masuk berikutnya baru bisa <b>${i.jam} jam</b> setelah absen pulang.</p>
-    <p style="margin:0 0 14px">Absen masuk bisa mulai pukul <b>${esc(titik(i.boleh))}</b>${i.besok ? ' besok' : ''}.</p>
+    <p style="margin:0 0 10px">Anda lembur sampai dini hari (absen pulang pukul <b>${esc(i.pulang)}</b>). Absen masuk hari ini baru bisa mulai pukul <b>${esc(titik(i.boleh))}</b>.</p>
     <button class="btn main" data-tutup type="button">Oke</button>`);
 }
 function mulaiMasuk() {
@@ -645,7 +644,7 @@ function pesanPulang(r) {
         <div style="font-family:var(--display);font-size:34px;font-weight:600;color:var(--accent);line-height:1.15">${lamaTeks(b.menit)}</div>
         <div class="hint" style="margin:0">${b.mulaiMasuk ? `sampai absen masuk berikutnya bisa dilakukan, pukul ${titik(b.mulaiMasuk)}` : `sampai jam masuk ${kapan}${b.libur ? '' : ', ' + esc(b.tanggal)}, pukul ${titik(b.masuk)}`}</div>
       </div>
-      <p style="margin:0 0 8px">${b.mulaiMasuk ? `Karena lembur, absen masuk berikutnya paling cepat pukul <b>${titik(b.mulaiMasuk)}</b> (${b.jeda} jam setelah absen pulang).` : `Absen dibuka pukul ${titik(b.buka)}. ${aturan}`}</p>`;
+      <p style="margin:0 0 8px">${b.mulaiMasuk ? `Karena lembur sampai dini hari, absen masuk hari ini paling cepat pukul <b>${titik(b.mulaiMasuk)}</b>.` : `Absen dibuka pukul ${titik(b.buka)}. ${aturan}`}</p>`;
     if (b.lemburStatus && b.lemburStatus.indexOf('Tidak diakui') === 0) {
       isi += `<p class="msg" style="margin:0 0 8px">Lembur hari ini <b>tidak diakui</b>: ${esc(b.lemburStatus.replace(/^Tidak diakui · /, ''))}. Hubungi admin bila ada kekeliruan.</p>`;
     } else if (b.lemburStatus && b.lemburStatus !== 'Diakui') {
@@ -693,7 +692,7 @@ function formLembur() {
     <button class="btn main" id="ya" type="button">Simpan lembur</button><button class="btn sec" data-tutup type="button">Batal</button>`);
   const menit = v => /^\d{2}:\d{2}$/.test(v) ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3)) : null;
   const lama = () => { const a = menit($('mulai').value), b = menit($('selesai').value); return a == null || b == null ? null : (b - a + 1440) % 1440; };
-  const tulisLama = () => { const l = lama(); $('lama').textContent = l ? `Lama lembur: ${Math.floor(l / 60)} jam${l % 60 ? ' ' + (l % 60) + ' menit' : ''}${menit($('selesai').value) < menit($('mulai').value) ? ' (lewat tengah malam — boleh absen pulang setelah 00.00 sampai ' + titik(A.pulangMalam || A.buka || '05:30') + ')' : ''}${A.setujuMaks && (menit($('selesai').value) < menit($('mulai').value) || l > A.setujuMaks * 60) ? ' · Perlu persetujuan atasan.' : ''}${A.jedaLembur ? ' Setelah absen pulang, absen masuk berikutnya baru bisa ' + A.jedaLembur + ' jam kemudian.' : ''}` : ''; };
+  const tulisLama = () => { const l = lama(); $('lama').textContent = l ? `Lama lembur: ${Math.floor(l / 60)} jam${l % 60 ? ' ' + (l % 60) + ' menit' : ''}${menit($('selesai').value) < menit($('mulai').value) ? ' (lewat tengah malam — boleh absen pulang setelah 00.00 sampai ' + titik(A.pulangMalam || A.buka || '05:30') + ')' : ''}${A.setujuMaks && (menit($('selesai').value) < menit($('mulai').value) || l > A.setujuMaks * 60) ? ' · Perlu persetujuan atasan.' : ''}${A.masukLemburMalam && menit($('selesai').value) < menit($('mulai').value) ? ' Lembur sampai lewat 00.00: absen masuk besok baru bisa pukul ' + titik(A.masukLemburMalam) + '.' : ''}` : ''; };
   if (jenis.length) { $('mulai').oninput = tulisLama; $('selesai').oninput = tulisLama; }
   $('ya').onclick = () => {
     const k = $('ket').value.trim();
