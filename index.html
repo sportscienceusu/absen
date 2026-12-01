@@ -91,6 +91,23 @@ h2 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 18px; 
 .btn.sec .spin { border-color: rgba(0,0,0,.15); border-top-color: var(--ink); }
 @keyframes sp { to { transform: rotate(360deg); } }
 .loading { padding: 40px 0; text-align: center; color: var(--muted); }
+.jd { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 6px; }
+.jd-baca { display: flex; align-items: baseline; gap: 2px; font-family: var(--mono); font-size: 40px; }
+.jd-baca button { font: inherit; border: 0; background: var(--bg); border-radius: 10px; padding: 2px 10px; color: var(--muted); cursor: pointer; }
+.jd-baca button.on { background: #fde8d6; color: var(--accent); }
+.jd-ket { font-family: var(--body); font-size: 16px; font-weight: 600; color: var(--ink); margin-left: 10px; }
+.jd-per { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.jd-per button { border: 2px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 6px; font: 600 15px var(--body); color: var(--ink); cursor: pointer; }
+.jd-per button small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+.jd-per button.on { border-color: var(--accent); background: #fde8d6; }
+.jd-svg { width: min(270px, 78vw); height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.jd-muka { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
+.jd-jarum { stroke: var(--accent); stroke-width: 3; }
+.jd-pusat, .jd-pil { fill: var(--accent); }
+.jd-angka { font: 600 19px var(--body); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.jd-angka.on { fill: #fff; }
+.jd-kecil { font: 500 12px var(--mono); fill: var(--muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.jd-tip { margin: 0; text-align: center; }
 </style>
 <script>/* Penangkap galat: bila script utama gagal, pesan galat tampil di layar (bukan "Memuat…" selamanya) */
 window.onerror = function (m, s, l, c) { var e = document.getElementById('loading'); if (e) { e.hidden = false; e.innerHTML = '<p style="color:#c62f28;font-weight:600">Halaman gagal dimuat: ' + String(m).replace(/</g, '&lt;') + ' (baris ' + l + ':' + c + '). Kirim screenshot ini ke admin.</p>'; } };</script>
@@ -427,10 +444,18 @@ function formPulangMalam() {
   $('ya').onclick = () => kirimPulang('', $('ya'));
 }
 /* ---------- Pilihan jam format 24 jam (sebagian HP menampilkan AM/PM dan mudah salah pilih) ---------- */
+function bagianHari(j) {
+  const h = Number(String(j).slice(0, 2));
+  return h < 5 ? 'dini hari' : h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam';
+}
+function jamJelas(v) {
+  const h = Number(v.slice(0, 2)), h12 = h % 12 || 12;
+  return `${titik(v)} (jam ${h12}${v.slice(3, 5) !== '00' ? '.' + v.slice(3, 5) : ''} ${bagianHari(v)})`;
+}
 function jam24(id, nilai) {
   const v = String(nilai || ''), h = v.slice(0, 2), m = v.slice(3, 5);
   const opsi = (n, pilih) => '<option value="">--</option>' + Array.from({ length: n }, (_, i) => String(i).padStart(2, '0'))
-    .map(x => `<option value="${x}"${x === pilih ? ' selected' : ''}>${x}</option>`).join('');
+    .map(x => `<option value="${x}"${x === pilih ? ' selected' : ''}>${n === 24 ? x + ' · ' + bagianHari(x) : x}</option>`).join('');
   return `<span class="jam24" id="${id}" style="display:flex;gap:6px;align-items:center">
     <select data-j="h" aria-label="Jam" style="flex:1">${opsi(24, h)}</select><b>:</b>
     <select data-j="m" aria-label="Menit" style="flex:1">${opsi(60, m)}</select></span>`;
@@ -446,29 +471,94 @@ function pasangJam24() {
     [h, m].forEach(s => s.addEventListener('change', () => { if (h.value && !m.value) m.value = '00'; el.dispatchEvent(new Event('input')); }));
   });
 }
+/* ---------- Jam dinding: pilih jam & menit di muka jam. Pagi/malam WAJIB dipilih sendiri (tanpa bawaan) ---------- */
+function jamDinding(id) {
+  return `<div class="jd" id="${id}">
+    <div class="jd-baca"><button type="button" class="jd-h on">--</button><b>.</b><button type="button" class="jd-mn">--</button><span class="jd-ket">belum dipilih</span></div>
+    <div class="jd-per"><button type="button" data-p="am">Pagi / dini hari<small>00.00 – 11.59</small></button><button type="button" data-p="pm">Siang / sore / malam<small>12.00 – 23.59</small></button></div>
+    <svg class="jd-svg" viewBox="0 0 260 260" role="img" aria-label="Jam dinding"></svg>
+    <p class="hint jd-tip">1. Pilih pagi atau malam · 2. Ketuk angka jam · 3. Ketuk menit (bisa digeser)</p></div>`;
+}
+function pasangJamDinding() {
+  document.querySelectorAll('.jd').forEach(el => {
+    if (el.dataset.siap) return; el.dataset.siap = '1';
+    let per = '', h12 = null, mn = null, mode = 'jam', tekan = false;
+    const svg = el.querySelector('svg'), bH = el.querySelector('.jd-h'), bM = el.querySelector('.jd-mn');
+    const jam = () => per && h12 != null ? (h12 % 12) + (per === 'pm' ? 12 : 0) : null;
+    Object.defineProperty(el, 'value', { get: () => { const h = jam(); return h == null ? '' : pad(h) + ':' + pad(mn == null ? 0 : mn); } });
+    const titikDi = (i, n, r) => { const a = i * 2 * Math.PI / n; return [130 + r * Math.sin(a), 130 - r * Math.cos(a)]; };
+    const gambar = () => {
+      let s = '<circle cx="130" cy="130" r="126" class="jd-muka"/>';
+      const pilih = mode === 'jam' ? (h12 == null ? null : h12 % 12) : mn;
+      if (pilih != null) {
+        const [x, y] = mode === 'jam' ? titikDi(pilih, 12, 100) : titikDi(pilih, 60, 100);
+        s += `<line x1="130" y1="130" x2="${x}" y2="${y}" class="jd-jarum"/><circle cx="130" cy="130" r="4" class="jd-pusat"/><circle cx="${x}" cy="${y}" r="20" class="jd-pil"/>`;
+      }
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = titikDi(i, 12, 100), v = mode === 'jam' ? (i || 12) : i * 5;
+        const on = mode === 'jam' ? pilih === i : pilih === i * 5;
+        s += `<text x="${x}" y="${y}" class="jd-angka${on ? ' on' : ''}">${mode === 'jam' ? v : pad(v)}</text>`;
+        if (mode === 'jam' && per) { const [x2, y2] = titikDi(i, 12, 66); s += `<text x="${x2}" y="${y2}" class="jd-kecil">${pad((i % 12) + (per === 'pm' ? 12 : 0))}</text>`; }
+      }
+      svg.innerHTML = s;
+      const h = jam();
+      bH.textContent = h != null ? pad(h) : h12 != null ? h12 : '--';
+      bM.textContent = mn == null ? (h12 != null ? '00' : '--') : pad(mn);
+      bH.classList.toggle('on', mode === 'jam'); bM.classList.toggle('on', mode === 'menit');
+      el.querySelector('.jd-ket').textContent = h != null ? bagianHari(pad(h)) : h12 != null ? 'pilih pagi / malam' : 'belum dipilih';
+      el.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === per));
+    };
+    const ubah = () => { gambar(); el.dispatchEvent(new Event('input')); };
+    const dariSentuh = e => {
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 260 - 130, y = (e.clientY - r.top) / r.height * 260 - 130;
+      const sudut = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
+      if (mode === 'jam') h12 = Math.round(sudut / 30) % 12 || 12; else mn = Math.round(sudut / 6) % 60;
+      ubah();
+    };
+    svg.addEventListener('pointerdown', e => { tekan = true; try { svg.setPointerCapture(e.pointerId); } catch (x) {} dariSentuh(e); });
+    svg.addEventListener('pointermove', e => { if (tekan) dariSentuh(e); });
+    svg.addEventListener('pointerup', () => { tekan = false; if (mode === 'jam' && h12 != null) { mode = 'menit'; if (mn == null) mn = 0; ubah(); } });
+    bH.onclick = () => { mode = 'jam'; gambar(); };
+    bM.onclick = () => { if (h12 != null) { mode = 'menit'; gambar(); } };
+    el.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => { per = b.dataset.p; ubah(); }; });
+    gambar();
+  });
+}
 function formPulangTertunda() {
   const t = INFO.pulangTertunda; if (!t) return;
   const batas = A.pulang || '17:00';
   bukaLembar(`<h2>Anda belum absen pulang</h2>
     <p style="margin:0 0 8px">Pada <b>${esc(t.tanggal)}</b> Anda tidak absen pulang. Isi jam pulang hari itu dulu, baru bisa absen masuk.</p>
     <p class="hint" style="margin:0 0 10px">Tercatat sebagai <b>diisi menyusul</b>.${!t.lembur ? '' : t.lembur.indexOf('Diakui') === 0 ? ' Lembur hari itu ' + esc(t.lembur.replace(/^Diakui · [^,]*, /, '')) + '.' : t.lembur.indexOf('Tidak') === 0 ? ' Lembur hari itu <b>tidak diakui</b> karena tidak ada absen pulang.' : ''}</p>
-    <label class="field">Jam pulang (format 24 jam, mis. 18 : 30)${jam24('jp')}</label>
+    <div class="field">Jam pulang${jamDinding('jp')}</div>
+    <div id="ringkas" class="hint" style="background:#eef4ff;border-radius:10px;padding:10px 12px;margin:0 0 10px" hidden></div>
     <label class="field" id="fAl" hidden>Alasan pulang sebelum ${titik(batas)}<textarea id="al" maxlength="150"></textarea></label>
     <div class="msg" id="lm"></div>
     <button class="btn main" id="ya" type="button">Simpan, lanjut absen masuk</button><button class="btn sec" data-tutup type="button">Nanti</button>`);
   const malam = v => !!v && (t.datang ? v < t.datang : v < '08:00');       // lebih awal dari jam datang = keesokan harinya
+  let yakin = false;
+  const tglPulang = v => malam(v) ? tglPanjang(tambahHari(t.iso, 1)) : tglPanjang(t.iso);
   $('jp').oninput = () => {
     const v = $('jp').value;
+    yakin = false; $('ya').textContent = 'Simpan, lanjut absen masuk'; $('lm').textContent = '';
     $('fAl').hidden = !(v && !malam(v) && v < batas);
-    $('lm').textContent = malam(v) ? 'Tercatat pulang lewat tengah malam (' + titik(v) + ' dini hari).' : '';
+    $('ringkas').hidden = !v;
+    if (v) $('ringkas').innerHTML = `Anda pulang: <b>${esc(tglPulang(v))}, pukul ${esc(jamJelas(v))}</b>` +
+      (malam(v) ? `<br>Artinya pulang <b>lewat tengah malam</b> (keesokan harinya), setelah lembur.` : '');
   };
   $('ya').onclick = () => {
     const j = $('jp').value, a = $('al').value.trim();
-    if (!j) return void ($('lm').textContent = 'Isi jam pulang.');
+    if (!j) return void ($('lm').textContent = 'Pilih dulu pagi atau malam, lalu jam pulangnya.');
     if (!malam(j) && j < batas && a.length < 3) return void ($('lm').textContent = 'Tulis alasan pulang lebih awal.');
+    if (!yakin && (malam(j) || j < '12:00')) {                              /* jam pagi/dini hari rawan salah pilih → minta konfirmasi */
+      yakin = true;
+      $('lm').innerHTML = `Pastikan: pulang <b>${esc(jamJelas(j))}</b>, bukan ${esc(jamJelas(String((Number(j.slice(0, 2)) + 12) % 24).padStart(2, '0') + j.slice(2)))}?`;
+      $('ya').textContent = 'Ya, benar ' + bagianHari(j);
+      return;
+    }
     sibuk($('ya'), true);
     api('isiPulangTertunda', DEV, ID, j, a).then(r => {
-      tutupLembar(); toast(`Jam pulang ${r.tanggal} tercatat ${r.jam}.`);
+      tutupLembar(); toast(r && r.sudah ? 'Jam pulang sudah tercatat.' : `Jam pulang ${r.tanggal} tercatat ${r.jam}.`);
       INFO.pulangTertunda = null;
       return muat().then(() => { if ($('bMasuk')) mulaiMasuk(); });
     }).catch(e => { sibuk($('ya'), false); $('lm').textContent = kode(e).teks; });
@@ -675,6 +765,8 @@ function kirimPulang(alasan, btn) {
       return;
     }
     if (k.kode === 'PERLU_ALASAN') return formPulang();
+    if (k.kode === 'SUDAH_PULANG') { tutupLembar(); toast(k.teks, 7000); return muat(); }
+    muat().catch(() => {});
     if ($('lm')) $('lm').textContent = k.teks; else toast(k.teks, 6000);
   });
 }
@@ -725,7 +817,7 @@ function sibuk(btn, on) {
   if (on) { btn.dataset.teks = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>Mengirim…'; btn.disabled = true; }
   else if (btn.dataset.teks) { btn.innerHTML = btn.dataset.teks; btn.disabled = false; }
 }
-function bukaLembar(html) { $('panel').innerHTML = html; $('sheet').hidden = false; pasangJam24(); }
+function bukaLembar(html) { $('panel').innerHTML = html; $('sheet').hidden = false; pasangJam24(); pasangJamDinding(); }
 function tutupLembar() { $('sheet').hidden = true; $('panel').innerHTML = ''; }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet') || e.target.closest('[data-tutup]')) tutupLembar(); });
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
