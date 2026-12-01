@@ -362,7 +362,8 @@ function tampil() {
   // Tombol
   const bisaLapor = now <= A.batasLapor && !masuk;
   let h = '';
-  if (d.pulangMalam) h += `<button class="btn main" id="bPulangMalam" type="button">Absen pulang (kerja semalam)</button><button class="btn sec" id="bLemburMalam" type="button">Isi lembur semalam</button>`;
+  if (d.pulangMalam && d.pulangMalam.shift) h += `<button class="btn main" id="bPulangMalam" type="button">Absen pulang shift malam</button>`;
+  else if (d.pulangMalam) h += `<button class="btn main" id="bPulangMalam" type="button">Absen pulang (kerja semalam)</button><button class="btn sec" id="bLemburMalam" type="button">Isi lembur semalam</button>`;
   if (!masuk) h += `<button class="btn ${d.pulangMalam ? 'sec' : 'main'}" id="bMasuk" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Absen masuk</button>`;
   if (bisaLapor) h += `<button class="btn sec" id="bLapor" type="button">Tidak bisa masuk / akan terlambat</button>`;
   else if (!masuk) h += `<p class="note">Batas lapor sakit, izin, atau terlambat untuk hari ini pukul ${titik(A.batasLapor)} sudah lewat. Hubungi admin.</p>`;
@@ -436,6 +437,14 @@ function lembarAjuan(a, judul) {
 }
 function formPulangMalam() {
   const m = INFO.pulangMalam; if (!m) return;
+  if (m.shift) {
+    bukaLembar(`<h2>Absen pulang shift malam</h2>
+      <p style="margin:0 0 8px">Dicatat untuk shift malam <b>${esc(m.tanggal)}</b>. Shift malam selesai pukul ${esc(titik(m.selesai))}; sebelum itu tercatat <b>Pulang cepat</b> dan alasan wajib.</p>
+      <p class="hint">Lokasi HP diperlukan, wajib di lokasi proyek.</p><div class="msg" id="lm"></div>
+      <button class="btn main" id="ya" type="button">Absen pulang sekarang</button><button class="btn sec" data-tutup type="button">Batal</button>`);
+    $('ya').onclick = () => kirimPulang('', $('ya'));
+    return;
+  }
   bukaLembar(`<h2>Absen pulang</h2>
     <p style="margin:0 0 8px">Absen pulang ini dicatat untuk <b>${esc(m.tanggal)}</b>${m.selesai ? `, lembur diperkirakan selesai pukul <b>${esc(titik(m.selesai))}</b>` : ''}. Kalau lembur, isi juga lembur semalam.</p>
     <p class="hint">Bisa sampai pukul ${titik(A.pulangMalam || A.buka || '05:30')}. Lokasi HP diperlukan, wajib di lokasi proyek.</p>
@@ -696,7 +705,9 @@ function formLapor(jenis, cutiSaja) {
 /* ---------- Lembur ---------- */
 /* ---------- Absen pulang (wajib di lokasi proyek; sebelum jam pulang = pulang cepat + alasan) ---------- */
 function formPulang() {
-  const now = hm(jamServer()), jamPulang = A.pulang || '17:00', cepat = now < jamPulang;
+  const pm = INFO.pulangMalam && INFO.pulangMalam.shift ? INFO.pulangMalam : null;          /* Security: pulang shift malam pagi ini */
+  const now = hm(jamServer()), jamPulang = pm ? pm.selesai : (A.pulang || '17:00');
+  const cepat = (!pm && A.shift === 'Shift malam') || now < jamPulang;               /* shift malam pulang di malam yang sama = pulang cepat */
   bukaLembar(`<h2>Absen pulang</h2>
     <p class="hint">${cepat ? `Belum pukul ${titik(jamPulang)}: tercatat <b>Pulang cepat</b>, alasan wajib.` : 'Pastikan Anda masih di lokasi proyek.'} Lokasi HP diperlukan.</p>
     ${cepat ? '<label class="field">Alasan pulang cepat<textarea id="alasan" maxlength="150" placeholder="Mis. izin keperluan keluarga, sudah disetujui atasan"></textarea></label>' : ''}
