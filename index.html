@@ -615,11 +615,19 @@ function formAlasan(jenis) {
     };
   });
   const KOSONG = /^(i+y+a+h*|y+a+h*|o+k+[aeiouy]*h*|h+a+d+i+r+|s+i+a+p+|s+i+p+|b+a+i+k+|k+e+p+o+|t+e+s+t*)+$/;
+  const ISIAN = ('maaf maap sorry sori mohon izin ijin pak bu ibu bapak bpk kak mas mba mbak bang semua sekalian ' +
+  'terlambat telat sudah udah uda udh sdh hadir masuk absen absensi datang sampai sampe tiba baru tadi pas lagi ' +
+  'karena krn soalnya saya aku sy gue keterangan alasan tidak tdk ga gak nggak ngga enggak bisa ya yg yang dan di ke ' +
+  'untuk utk hari ini pagi jam kantor proyek lokasi sini sana kerja').split(' ');
   $('ya').onclick = () => {
     if (!pilih) return void ($('lm').textContent = 'Pilih salah satu alasan.');
     if (pilih !== 'Lainnya' && pilih !== 'Urusan keluarga') return absenMasuk(pilih, $('ya'));
-    const a = $('alasan').value.trim(), huruf = a.toLowerCase().replace(/[^a-z]/g, '');
-    if (huruf.length < 3 || KOSONG.test(huruf)) return void ($('lm').textContent = pilih === 'Urusan keluarga' ? 'Tulis urusan keluarga apa.' : 'Tulis alasan sebenarnya.');
+    const a = $('alasan').value.trim(), huruf = a.toLowerCase().replace(/[^a-z]/g, ''), kata = a.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    if (pilih === 'Lainnya' && /(^| )(lupa|lup|ingat|inget|ingt|teringat|keinget|kelupaan)( |$)/.test(kata))
+      return void ($('lm').textContent = 'Lupa absen bukan alasan. Tulis alasan terlambat yang sebenarnya, lalu hubungi admin.');
+    const maaf = /(^| )(maaf|maap|mf|sorry|sori)( |$)/.test(kata) && /(^| )(terlambat|telat)( |$)/.test(kata) && /^((mohon|maaf|maap|mf|sorry|sori|saya|sy|aku|terlambat|telat|pak|bu|ibu|bapak|bpk|semua|sekalian|ya|kak|mas|mba|mbak|bang) ?)+$/.test(kata);
+    if (!maaf && kata.split(' ').filter(w => w && ISIAN.indexOf(w) < 0).join('').length < 4) return void ($('lm').textContent = pilih === 'Urusan keluarga' ? 'Tulis urusan keluarga apa.' : 'Tulis alasan sebenarnya.');
+    if (huruf.length < 3 || KOSONG.test(huruf) || /(^| )i+k+u+t+/.test(a.toLowerCase().replace(/[^a-z]+/g, ' ')) || /([a-z])\1\1/.test(huruf)) return void ($('lm').textContent = pilih === 'Urusan keluarga' ? 'Tulis urusan keluarga apa.' : 'Tulis alasan sebenarnya.');
     if (huruf.length < 5) return void ($('lm').textContent = pilih === 'Urusan keluarga' ? 'Tulis urusan keluarga apa.' : 'Tulis alasan lebih jelas (minimal 5 huruf).');
     absenMasuk(pilih + ': ' + a, $('ya'));
   };
