@@ -596,10 +596,13 @@ function formAlasan(jenis) {
   /* Grup Coffee Talk / TBT: "Ikut TBT" di urutan pertama (sampai batas yang sama dengan "Ikut tapi telat absen") */
   if ((INFO.ikutLain || []).length && (!A.ikutTelatSampai || hm(jamServer()) <= A.ikutTelatSampai))
     daftar.unshift(...INFO.ikutLain.map(l => 'Ikut ' + l));
+  const kunci = jenis === 'telat' ? (INFO.alasanTerkunci || {}) : {};     /* alasan terlambat yang sudah 5× bulan ini */
   bukaLembar(`<h2>${judul}</h2><p class="hint">${info}</p>
     <div class="field" style="margin:0 0 4px">Pilih alasan</div>
     <div id="pilAlasan" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px">${daftar.map(x =>
-      `<button type="button" class="btn sec" data-alasan="${esc(x)}" style="min-height:48px;font-size:15px;margin:0;padding:6px 8px;${x === 'Lainnya' ? 'grid-column:1/-1' : ''}">${esc(x)}</button>`).join('')}</div>
+      kunci[x] ? `<button type="button" class="btn sec" disabled style="min-height:48px;font-size:13px;margin:0;padding:6px 8px;opacity:.45;line-height:1.2">${esc(x)}<br><small>${kunci[x]}× bulan ini</small></button>`
+      : `<button type="button" class="btn sec" data-alasan="${esc(x)}" style="min-height:48px;font-size:15px;margin:0;padding:6px 8px;${x === 'Lainnya' ? 'grid-column:1/-1' : ''}">${esc(x)}</button>`).join('')}</div>
+    ${Object.keys(kunci).length ? `<p class="hint" style="margin:-4px 0 10px">Alasan yang sudah 5× dipakai bulan ini tidak bisa dipilih lagi. Pilih alasan lain atau hubungi atasan.</p>` : ''}
     <label class="field" id="fLain" hidden><span id="lLain">Tulis alasan Anda</span><textarea id="alasan" maxlength="110" placeholder="Mis. bangun kesiangan, antar anak sekolah"></textarea></label>
     <div class="msg" id="lm" style="margin:8px 0 14px"></div>
     <button class="btn main" id="ya" type="button">Absen masuk</button><button class="btn sec" data-tutup type="button">Batal</button>`);
