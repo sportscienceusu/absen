@@ -285,9 +285,9 @@ function formBuatPin() {
       .catch(e => { sibuk($('ya'), false); $('lm').textContent = kode(e).teks; });
   };
 }
-function muat() {
+function muat(sudahJalan) {
   if (!ID) return tampilPilih();
-  return api('absenInfo', DEV, ID).then(d => {
+  return (sudahJalan || api('absenInfo', DEV, ID)).then(d => {
     INFO = d;
     A = Object.assign({}, CFG.aturan, d.aturan || {});    // aturan jam per orang (staf / mahasiswa magang)
     const [h, m] = d.jam.split(':').map(Number), now = new Date();
@@ -906,7 +906,16 @@ function muatSetuju() {
 }
 function mulai() {
   $('loading').hidden = false; $('loading').textContent = 'Memuat…';
-  api('absenKonfig').then(c => { CFG = c; A = c.aturan; $('proj').textContent = c.judul; muat(); })
+  /* Lebih cepat: konfigurasi & data absen diminta bersamaan (dulu berurutan = 2× menunggu server).
+     Konfigurasi terakhir disimpan di HP, jadi halaman bisa tampil tanpa menunggu konfigurasi baru. */
+  const pakai = c => { CFG = c; A = INFO ? Object.assign({}, c.aturan, INFO.aturan || {}) : c.aturan; $('proj').textContent = c.judul; };
+  let lama = null;
+  try { lama = JSON.parse(localStorage.getItem('absen_cfg') || 'null'); } catch (e) {}
+  const pk = api('absenKonfig').then(c => { pakai(c); simpan('absen_cfg', JSON.stringify(c)); return c; });
+  const pi = ID ? api('absenInfo', DEV, ID) : null;
+  if (pi) pi.catch(() => {});                                    /* ditangani di muat() */
+  if (lama) { pk.catch(() => {}); pakai(lama); muat(pi); return; }
+  pk.then(() => muat(pi))
     .catch(e => { $('loading').innerHTML = `<p class="msg">${esc(pesan(e))}</p><button class="btn sec" type="button" onclick="mulai()">Coba lagi</button>`; });
 }
 if (KODE_LEMBUR) muatSetuju(); else mulai();
